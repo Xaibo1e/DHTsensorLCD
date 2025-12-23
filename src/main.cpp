@@ -1,50 +1,58 @@
-#include <Adafruit_Sensor.h>
-#include <DHT.h>
-#include <DHT_U.h>
+#include <Arduino.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include "DHT.h"
 
-#define DHTPIN D4     
-#define GREEN_LED D6
-#define RED_LED D7   
+// --- กำหนดค่า DHT11 ---
+#define DHTPIN 2
 
-#define DHTTYPE DHT11 
-
-DHT_Unified dht(DHTPIN, DHTTYPE);
-uint32_t delayMS;
+#define DHTTYPE DHT11
+DHT dht(DHTPIN, DHTTYPE);
+LiquidCrystal_I2C lcd(0x3f, 16, 2); // 0x27, 0x3f
 
 void setup() {
   Serial.begin(115200);
-  pinMode(GREEN_LED, OUTPUT);
-  pinMode(RED_LED, OUTPUT);
-  digitalWrite(GREEN_LED, LOW);
-  digitalWrite(RED_LED, LOW);
-  dht.begin();
   
-  sensor_t sensor;
-  dht.temperature().getSensor(&sensor);
-  delayMS = sensor.min_delay / 1000;
+  // เริ่มต้น DHT
+  dht.begin();
+
+  // เริ่มต้น LCD
+  lcd.init();      // สั่ง initialize จอ
+  lcd.backlight(); // สั่งเปิดไฟพื้นหลัง (Backlight)
+  
+  // แสดงข้อความต้อนรับ
+  lcd.setCursor(0, 0); // ไปที่ตัวอักษรที่ 0 บรรทัดที่ 0
+  lcd.print("System Starting");
+  delay(2000);
+  lcd.clear();     // ล้างหน้าจอ
 }
 
 void loop() {
-  delay(delayMS);
-  sensors_event_t event;
-  dht.temperature().getEvent(&event);
-  
-  if (isnan(event.temperature)) {
-    Serial.println("Error reading temperature!");
+  delay(2000); // หน่วงเวลาอ่านค่า DHT
+
+  float h = dht.readHumidity();
+  float t = dht.readTemperature();
+
+  // เช็ค Error
+  if (isnan(h) || isnan(t)) {
+    lcd.setCursor(0, 0);
+    lcd.print("Sensor Error!");
     return;
   }
+
+  // --- แสดงผลบรรทัดที่ 1 (Temperature) ---
+  lcd.setCursor(0, 0);      // บรรทัดบนสุด
+  lcd.print("Temp: ");
+  lcd.print(t, 1);          // แสดงทศนิยม 1 ตำแหน่ง
   
-  float currentTemp = event.temperature;
-  
-  if (currentTemp <= 26.50) {
-    digitalWrite(GREEN_LED, HIGH); 
-    digitalWrite(RED_LED, LOW);    
-    Serial.print(currentTemp);
-    Serial.println("C | LED: GREEN");
-  } else {
-    digitalWrite(GREEN_LED, LOW);   
-    digitalWrite(RED_LED, HIGH);    
-    Serial.print(currentTemp);
-    Serial.println("C | LED: RED");
-  }
+  // ** เฉลยความท้าทาย: สัญลักษณ์องศา (°) **
+  // ในตาราง ASCII ของ LCD ส่วนใหญ่ รหัส 223 (หรือ 0xDF) คือวงกลมเล็กๆ
+  lcd.print((char)223);     
+  lcd.print("C");
+
+  // --- แสดงผลบรรทัดที่ 2 (Humidity) ---
+  lcd.setCursor(0, 1);      // ขึ้นบรรทัดใหม่
+  lcd.print("Humi: ");
+  lcd.print(h, 1);
+  lcd.print(" %");
 }
